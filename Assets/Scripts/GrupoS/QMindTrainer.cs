@@ -173,7 +173,7 @@ namespace GrupoS
 
         private string BuildStateKey(CellInfo agent, CellInfo other)
         {
-            var state = new QState(agent, other, _worldInfo);
+            var state = new QState(agent, other, _worldInfo, _previousDistance);
             return state.ToKey();
         }
 

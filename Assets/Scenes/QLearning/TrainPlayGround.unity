@@ -944,7 +944,7 @@ MonoBehaviour:
     alpha: 0.2
     epsilon: 0.8
     gamma: 0.9
-    episodes: 10000
+    episodes: 20000
     maxSteps: -1
     episodesBetweenSaves: 100
 --- !u!4 &430024629

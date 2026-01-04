@@ -30,21 +30,14 @@ namespace GrupoS
     {
         public int Dx { get; }
         public int Dy { get; }
-
-        // Peligro global
+        //
         public int DistBucket { get; }
+        public int BorderType { get; }
+        public int Mobility { get; }
+        public int BlockMask { get; }
+        public int DistTrend { get; }
 
-        // Tipo estructural local / 0 = abierto, 1 = pasillo, 2 = trampa
-        public int ZoneType { get; }
-
-        // Proyección de escape / 0 = muro inmediato, 1 = corto, 2 = largo
-        public int EscapeForward { get; }
-
-        // Zombie bloqueando la vía de escape / 0 = no, 1 = sí
-        public int ZombieBlocking { get; }
-
-
-        public QState(CellInfo agent, CellInfo other, WorldInfo world)
+        public QState(CellInfo agent, CellInfo other, WorldInfo world, int prevDist)
         {
             // - - Posición relativa del enemigo - -
             Dx = Math.Clamp(other.x - agent.x, -5, 5);
@@ -54,81 +47,65 @@ namespace GrupoS
             int dist = Math.Abs(other.x - agent.x) + Math.Abs(other.y - agent.y);
 
             DistBucket =
-                dist <= 2 ? 0 :         // peligro inmediato
-                dist <= 4 ? 1 :         // peligro moderado
-                dist <= 6 ? 2 :         // seguro
-                3;                      // muy seguro
+                dist <= 2 ? 0 :     // peligro inmediato
+                dist <= 4 ? 1 :     // peligro moderado
+                dist <= 6 ? 2 :     // seguro
+                3;                  // MUY seguro
 
-            // --- Vecinos walkable ---
-            bool up = IsFree(world, agent.x, agent.y + 1);
-            bool down = IsFree(world, agent.x, agent.y - 1);
-            bool left = IsFree(world, agent.x - 1, agent.y);
-            bool right = IsFree(world, agent.x + 1, agent.y);
+            // - - Tendencia de distancia respecto al paso anterior - -
+            if (dist > prevDist) DistTrend = 2;
+            else if (dist == prevDist) DistTrend = 1;
+            else DistTrend = 0;
 
-            int exits =
-                (up ? 1 : 0) +
-                (down ? 1 : 0) +
-                (left ? 1 : 0) +
-                (right ? 1 : 0);
+            // - - Borde - -
+            bool left = agent.x == 0;
+            bool right = agent.x == world.WorldSize.x - 1;
+            bool bottom = agent.y == 0;
+            bool top = agent.y == world.WorldSize.y - 1;
 
-            // --- Tipo de zona ---
-            ZoneType =
-                exits <= 1 ? 2 :        // trampa
-                exits == 2 ? 1 :        // pasillo
-                0;                      // abierto
+            if ((left || right) && (bottom || top)) BorderType = 2;     // esquina
+            else if (left || right || bottom || top) BorderType = 1;    // borde
+            else BorderType = 0;                                        // interior
 
-            // --- Dirección de huida (alejándose del zombie) ---
-            int fx = Math.Sign(agent.x - other.x);
-            int fy = Math.Sign(agent.y - other.y);
+            // - - Bloqueos + movilidad - -
+            int mobility = 0;
+            int mask = 0;
 
-            // --- Proyección de escape ---
-            EscapeForward = ComputeEscape(world, agent.x, agent.y, fx, fy);
+            CheckDir(0, 1, 0);      // arriba,      bit0   
+            CheckDir(0, -1, 1);     // abajo,       bit1
+            CheckDir(-1, 0, 2);     // izquierda,   bit2
+            CheckDir(1, 0, 3);      // derecha,     bit3
 
-            // --- Zombie bloqueando la salida ---
-            ZombieBlocking = IsZombieBlocking(agent, other, fx, fy) ? 1 : 0;
-        }
-
-        private static bool IsFree(WorldInfo world, int x, int y)
-        {
-            if (x < 0 || y < 0 ||
-                x >= world.WorldSize.x ||
-                y >= world.WorldSize.y)
-                return false;
-
-            return world[x, y].Walkable;
-        }
-
-        private static int ComputeEscape(WorldInfo world, int x, int y, int dx, int dy)
-        {
-            int free = 0;
-
-            for (int i = 1; i <= 3; i++)
+            void CheckDir(int dx, int dy, int bit)
             {
-                int nx = x + dx * i;
-                int ny = y + dy * i;
+                int nx = agent.x + dx;
+                int ny = agent.y + dy;
 
-                if (!IsFree(world, nx, ny))
-                    break;
+                if (nx < 0 || ny < 0 ||
+                    nx >= world.WorldSize.x || ny >= world.WorldSize.y ||
+                    !world[nx, ny].Walkable)
+                {
+                    mask |= (1 << bit);
+                }
 
-                free++;
+                else
+                {
+                    mobility++;
+                }
             }
 
-            return free == 0 ? 0 :
-                   free <= 2 ? 1 :
-                   2;
-        }
+            // - - Bucket de movilidad - -
+            Mobility =
+                mobility <= 1 ? 0 :   // atrapado
+                mobility == 2 ? 1 :   // pasillo
+                2;                    // abierto
 
-        private static bool IsZombieBlocking(CellInfo agent, CellInfo zombie, int dx, int dy)
-        {
-            int zx = zombie.x - agent.x;
-            int zy = zombie.y - agent.y;
-
-            return Math.Sign(zx) == dx && Math.Sign(zy) == dy;
+            BlockMask = mask;
         }
 
         public string ToKey()
         {
-            return $"{Dx},{Dy}|{DistBucket}|{ZoneType}|{EscapeForward}|{ZombieBlocking}";
+            return $"{Dx},{Dy}|{DistBucket}|{BorderType}|{Mobility}|{BlockMask}";
         }
     }
 }

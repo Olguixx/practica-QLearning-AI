@@ -43,7 +43,7 @@ namespace GrupoS
         private string BuildStateKey(CellInfo agent, CellInfo other)
         {
             int dist = Math.Abs(agent.x - other.x) + Math.Abs(agent.y - other.y);
-            var state = new QState(agent, other, _worldInfo);
+            var state = new QState(agent, other, _worldInfo, dist);
             return state.ToKey();
         }
 

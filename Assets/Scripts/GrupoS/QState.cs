@@ -35,43 +35,71 @@ namespace GrupoS
         // Distancia global discretizada
         public int DistBucket { get; }
 
-        // Tendencia de distancia respecto al paso anterior
-        // 0 = se acerca, 1 = igual, 2 = se aleja
-        public int DistTrend { get; }
-
         // Entorno local en distancia 1
         // 4 bits: Up, Down, Left, Right (1 = libre, 0 = bloqueado)
         public int LocalMask { get; }
 
-        public QState(CellInfo agent, CellInfo other, WorldInfo world, int prevDist)
+        // Tipo de zona local
+        // 0 = abierto, 1 = pasillo, 2 = trampa
+        public int ZoneType { get; }
+
+        // Número de salidas que realmente alejan del enemigo
+        // 0, 1 o 2+
+        public int EscapeDirs { get; }
+
+        public QState(CellInfo agent, CellInfo other, WorldInfo world)
         {
             // - - Posición relativa del enemigo - -
             Dx = Math.Clamp(other.x - agent.x, -5, 5);
             Dy = Math.Clamp(other.y - agent.y, -5, 5);
 
-            // - - Distancia categorizada - - 
-            int dist = Math.Abs(other.x - agent.x) + Math.Abs(other.y - agent.y);
-
-            DistBucket =
-                dist <= 2 ? 0 :     // peligro inmediato
-                dist <= 4 ? 1 :     // peligro moderado
-                dist <= 6 ? 2 :     // seguro
-                3;                  // MUY seguro
-
-            // - - Tendencia de distancia respecto al paso anterior - -
-            if (dist > prevDist) DistTrend = 2;
-            else if (dist == prevDist) DistTrend = 1;
-            else DistTrend = 0;
-
             // - - Entorno local (distancia 1) - - 
             int mask = 0;
+            int freeCount = 0;
+            int escapeCount = 0;
 
-            if (IsFree(world, agent.x, agent.y + 1)) mask |= 1 << 0;
-            if (IsFree(world, agent.x, agent.y - 1)) mask |= 1 << 1;
-            if (IsFree(world, agent.x - 1, agent.y)) mask |= 1 << 2;
-            if (IsFree(world, agent.x + 1, agent.y)) mask |= 1 << 3;
+            // Direcciones
+            CheckDir(0, 1, 0);   // Up
+            CheckDir(0, -1, 1);  // Down
+            CheckDir(-1, 0, 2);  // Left
+            CheckDir(1, 0, 3);   // Right
 
             LocalMask = mask;
+
+            // Zona
+            ZoneType =
+                freeCount <= 1 ? 2 :   // trampa
+                freeCount == 2 ? 1 :   // pasillo
+                0;                     // abierto
+
+            EscapeDirs =
+                escapeCount == 0 ? 0 :
+                escapeCount == 1 ? 1 :
+                2;
+
+            // ---- funciones locales ----
+            void CheckDir(int dx, int dy, int bit)
+            {
+                int nx = agent.x + dx;
+                int ny = agent.y + dy;
+
+                if (!IsFree(world, nx, ny))
+                    return;
+
+                mask |= (1 << bit);
+                freeCount++;
+
+                int distNow =
+                    Math.Abs(agent.x - other.x) +
+                    Math.Abs(agent.y - other.y);
+
+                int distNext =
+                    Math.Abs(nx - other.x) +
+                    Math.Abs(ny - other.y);
+
+                if (distNext > distNow)
+                    escapeCount++;
+            }
         }
 
         private static bool IsFree(WorldInfo world, int x, int y)
@@ -87,7 +115,7 @@ namespace GrupoS
 
         public string ToKey()
         {
-            return $"{Dx},{Dy}|{DistBucket}|{DistTrend}|{LocalMask}";
+            return $"{Dx},{Dy}|{LocalMask}|{ZoneType}|{EscapeDirs}";
         }
     }
 }

@@ -173,7 +173,7 @@ namespace GrupoS
 
         private string BuildStateKey(CellInfo agent, CellInfo other)
         {
-            var state = new QState(agent, other, _worldInfo, _previousDistance);
+            var state = new QState(agent, other, _worldInfo); //, _previousDistance
             return state.ToKey();
         }
 
@@ -256,36 +256,38 @@ namespace GrupoS
             if (agent == other)
                 return -100f;
 
-            // Distancias
-            int distNow = Math.Abs(agent.x - other.x) + Math.Abs(agent.y - other.y);
-            int distPrev = Math.Abs(_previousAgentPosition.x - other.x) + Math.Abs(_previousAgentPosition.y - other.y);
+            float reward = -0.05f; // coste base por paso
 
-            // Penaliza estar "atrapado" (poca movilidad)
-            int mobility = 0;
-            if (_worldInfo[agent.x + 1, agent.y].Walkable) mobility++;
-            if (_worldInfo[agent.x - 1, agent.y].Walkable) mobility++;
-            if (_worldInfo[agent.x, agent.y + 1].Walkable) mobility++;
-            if (_worldInfo[agent.x, agent.y - 1].Walkable) mobility++;
+            // Zona actual
+            int free = 0;
+            if (_worldInfo[agent.x + 1, agent.y].Walkable) free++;
+            if (_worldInfo[agent.x - 1, agent.y].Walkable) free++;
+            if (_worldInfo[agent.x, agent.y + 1].Walkable) free++;
+            if (_worldInfo[agent.x, agent.y - 1].Walkable) free++;
 
-            // B) Coste por paso
-            float reward = -0.1f;
+            // Tipo de zona
+            if (free <= 1) reward -= 0.6f;       // trampa
+            else if (free == 2) reward -= 0.2f;  // pasillo
+            else reward += 0.2f;                 // abierto
 
-            // C) Progreso en distancia
-            if (distNow > distPrev) reward += 0.8f;
-            else if (distNow < distPrev) reward -= 0.8f;
+            // Progreso real de huida
+            int distNow =
+                Math.Abs(agent.x - other.x) +
+                Math.Abs(agent.y - other.y);
 
-            // D) Mantener zona segura / castigar peligro cercano
-            if (distNow >= 6) reward += 0.3f;
-            else if (distNow <= 2) reward -= 0.4f;
+            int distPrev =
+                Math.Abs(_previousAgentPosition.x - other.x) +
+                Math.Abs(_previousAgentPosition.y - other.y);
 
-            // E) Movilidad
-            if (mobility <= 1) reward -= 0.5f;          // atrapado
-            else if (mobility == 2) reward -= 0.2f;     // pasillo
-            else reward += 0.1f;                        // abierto
+            if (distNow > distPrev) reward += 0.4f;
+            else if (distNow < distPrev) reward -= 0.4f;
 
-            // F) Penalizar no moverse
-            bool stayed = (agent.x == _previousAgentPosition.x && agent.y == _previousAgentPosition.y);
-            if (stayed) reward -= 0.3f;
+            // Penalizar quedarse quieto
+            if (agent.x == _previousAgentPosition.x &&
+                agent.y == _previousAgentPosition.y)
+            {
+                reward -= 0.3f;
+            }
 
             return reward;
         }

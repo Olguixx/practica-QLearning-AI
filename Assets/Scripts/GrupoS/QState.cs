@@ -28,14 +28,20 @@ namespace GrupoS
 {
     public sealed class QState
     {
+        // Dirección relativa del enemigo
         public int Dx { get; }
         public int Dy { get; }
-        //
+        
+        // Distancia global discretizada
         public int DistBucket { get; }
-        public int BorderType { get; }
-        public int Mobility { get; }
-        public int BlockMask { get; }
+
+        // Tendencia de distancia respecto al paso anterior
+        // 0 = se acerca, 1 = igual, 2 = se aleja
         public int DistTrend { get; }
+
+        // Entorno local en distancia 1
+        // 4 bits: Up, Down, Left, Right (1 = libre, 0 = bloqueado)
+        public int LocalMask { get; }
 
         public QState(CellInfo agent, CellInfo other, WorldInfo world, int prevDist)
         {
@@ -57,55 +63,31 @@ namespace GrupoS
             else if (dist == prevDist) DistTrend = 1;
             else DistTrend = 0;
 
-            // - - Borde - -
-            bool left = agent.x == 0;
-            bool right = agent.x == world.WorldSize.x - 1;
-            bool bottom = agent.y == 0;
-            bool top = agent.y == world.WorldSize.y - 1;
-
-            if ((left || right) && (bottom || top)) BorderType = 2;     // esquina
-            else if (left || right || bottom || top) BorderType = 1;    // borde
-            else BorderType = 0;                                        // interior
-
-            // - - Bloqueos + movilidad - -
-            int mobility = 0;
+            // - - Entorno local (distancia 1) - - 
             int mask = 0;
 
-            CheckDir(0, 1, 0);      // arriba,      bit0   
-            CheckDir(0, -1, 1);     // abajo,       bit1
-            CheckDir(-1, 0, 2);     // izquierda,   bit2
-            CheckDir(1, 0, 3);      // derecha,     bit3
+            if (IsFree(world, agent.x, agent.y + 1)) mask |= 1 << 0;
+            if (IsFree(world, agent.x, agent.y - 1)) mask |= 1 << 1;
+            if (IsFree(world, agent.x - 1, agent.y)) mask |= 1 << 2;
+            if (IsFree(world, agent.x + 1, agent.y)) mask |= 1 << 3;
 
-            void CheckDir(int dx, int dy, int bit)
-            {
-                int nx = agent.x + dx;
-                int ny = agent.y + dy;
-
-                if (nx < 0 || ny < 0 ||
-                    nx >= world.WorldSize.x || ny >= world.WorldSize.y ||
-                    !world[nx, ny].Walkable)
-                {
-                    mask |= (1 << bit);
-                }
-
-                else
-                {
-                    mobility++;
-                }
-            }
-
-            // - - Bucket de movilidad - -
-            Mobility =
-                mobility <= 1 ? 0 :   // atrapado
-                mobility == 2 ? 1 :   // pasillo
-                2;                    // abierto
-
-            BlockMask = mask;
+            LocalMask = mask;
         }
+
+        private static bool IsFree(WorldInfo world, int x, int y)
+        {
+            if (x < 0 || y < 0 ||
+                x >= world.WorldSize.x ||
+                y >= world.WorldSize.y)
+                return false;
+
+            return world[x, y].Walkable;
+        }
+
 
         public string ToKey()
         {
-            return $"{Dx},{Dy}|{DistBucket}|{BorderType}|{Mobility}|{BlockMask}";
+            return $"{Dx},{Dy}|{DistBucket}|{DistTrend}|{LocalMask}";
         }
     }
 }

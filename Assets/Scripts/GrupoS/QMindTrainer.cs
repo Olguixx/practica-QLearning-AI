@@ -259,9 +259,9 @@ namespace GrupoS
             if (agent == other)
                 return -100f;
 
-            // B) COSTE BASE POR PASO
-            // Evita que el agente se quede quieto indefinidamente sin riesgo.
-            float reward = -0.05f; 
+            // B) RECOMPENSA BASE POR PASO
+            // Como el objectivo principal es sobrevivir, cada paso será una recompensa mínima.
+            float reward = +0.05f; 
 
             // CÁLCULO DE MOVILIDAD LOCAL
             // Se evalúa cuántas salidas tiene el agente en su posición actual.

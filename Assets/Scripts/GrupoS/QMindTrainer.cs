@@ -185,6 +185,8 @@ namespace GrupoS
         /// </summary>
         private QAction ChooseAction(string stateKey, bool train)
         {
+            // El agente nunca considera acciones ilegales.
+            // Evita aprender acciones inválidas.
             List<QAction> validActions = GetValidActions(_agentPosition);
 
             if (validActions.Count == 0)
@@ -253,24 +255,30 @@ namespace GrupoS
             // else return -0.01f;
 
             // A) MUERTE
+            // Penalizacion fuerte para dejar el objetivo ppal claro -> SOBREVIVIR.
             if (agent == other)
                 return -100f;
 
-            float reward = -0.05f; // coste base por paso
+            // B) COSTE BASE POR PASO
+            // Evita que el agente se quede quieto indefinidamente sin riesgo.
+            float reward = -0.05f; 
 
-            // Zona actual
+            // CÁLCULO DE MOVILIDAD LOCAL
+            // Se evalúa cuántas salidas tiene el agente en su posición actual.
             int free = 0;
             if (_worldInfo[agent.x + 1, agent.y].Walkable) free++;
             if (_worldInfo[agent.x - 1, agent.y].Walkable) free++;
             if (_worldInfo[agent.x, agent.y + 1].Walkable) free++;
             if (_worldInfo[agent.x, agent.y - 1].Walkable) free++;
 
-            // Tipo de zona
+            // C) TIPO DE ZONA
+            // Premia zonas abiertas y penaliza las situaciones de riesgo.
             if (free <= 1) reward -= 0.6f;       // trampa
             else if (free == 2) reward -= 0.2f;  // pasillo
             else reward += 0.2f;                 // abierto
 
-            // Progreso real de huida
+            // D) PROGRESO REAL DE HUIDA
+            // La distancia ya no define el estado, pero sí evalúa si la acción es mala o buena.
             int distNow =
                 Math.Abs(agent.x - other.x) +
                 Math.Abs(agent.y - other.y);
@@ -279,10 +287,11 @@ namespace GrupoS
                 Math.Abs(_previousAgentPosition.x - other.x) +
                 Math.Abs(_previousAgentPosition.y - other.y);
 
-            if (distNow > distPrev) reward += 0.4f;
-            else if (distNow < distPrev) reward -= 0.4f;
+            if (distNow > distPrev) reward += 0.4f;         // mejora la huida
+            else if (distNow < distPrev) reward -= 0.4f;    // empeora la situación
 
-            // Penalizar quedarse quieto
+            // E) PENALIZAR LA NO MOVILIDAD
+            // Evita bucles y estancamiento en zonas aparentemente seguras.
             if (agent.x == _previousAgentPosition.x &&
                 agent.y == _previousAgentPosition.y)
             {
